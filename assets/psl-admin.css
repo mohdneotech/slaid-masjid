@@ -55,3 +55,32 @@
 .psl-howto { background: #fff; border: 1px solid #dcdcde; border-left: 4px solid #527c3a; border-radius: 8px; padding: 4px 18px 10px; margin: 14px 0 22px; max-width: 1200px; }
 .psl-howto h2 { font-size: 15px; } .psl-howto h2 i { color: #527c3a; margin-right: 4px; }
 .psl-code { font-size: 14px; padding: 5px 10px; user-select: all; }
+
+/* 1.1.0 — full sequence + Slaid Aluan editor */
+.psl-mb { margin-bottom: 14px; max-width: 760px; }
+.psl-sortable { padding: 8px; list-style: none; }
+.psl-oi { display: flex; align-items: center; gap: 10px; padding: 10px 8px !important; background: #fff; border-radius: 8px; }
+.psl-oi:hover { background: #f6f7f7; }
+.psl-oi .psl-grip { font-size: 15px; }
+.psl-oi-num { width: 22px; text-align: center; font-weight: 700; color: #527c3a; }
+.psl-oi-img { width: 54px; height: 38px; object-fit: cover; border-radius: 6px; flex: 0 0 54px; }
+.psl-oi-ico { display: flex; align-items: center; justify-content: center; background: #eef4e8; color: #527c3a; font-size: 17px; }
+.psl-oi-main { flex: 1; min-width: 0; line-height: 1.5; }
+.psl-oi-act { white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+.psl-off { opacity: .62; }
+.psl-on { color: #1a6a36; } .psl-offtxt { color: #8a5a00; }
+.psl-oi-ph { height: 58px; background: #f4f8f0; outline: 2px dashed #527c3a; border-radius: 8px; }
+.psl-sw { margin-right: 6px; font-weight: 600; }
+.psl-btn-table td { vertical-align: middle; }
+.psl-ico-prev { display: inline-block; min-width: 18px; color: #527c3a; text-align: center; }
+.psl-asal { display: block; text-align: center; color: #646970; font-size: 12px; padding: 4px; }
+.psl-media-prev:has(.psl-asal) { flex-direction: column; }
+.psl-reset { color: #b32d2e !important; text-decoration: none; }
+@media (max-width: 782px) { .psl-oi { flex-wrap: wrap; } .psl-oi-act { width: 100%; justify-content: flex-end; } }
+.psl-grid-aluan { grid-template-columns: 1.5fr minmax(280px, 1fr); max-width: 1280px; }
+.psl-btn-table { table-layout: fixed; }
+.psl-btn-table .c-t { width: 27%; } .psl-btn-table .c-u { width: 31%; } .psl-btn-table .c-i { width: 22%; } .psl-btn-table .c-g { width: 20%; }
+.psl-btn-table td:nth-child(3) { display: flex; align-items: center; gap: 6px; }
+.psl-btn-table .psl-ico { flex: 1; min-width: 0; width: 100%; }
+.psl-btn-table input, .psl-btn-table select { max-width: 100%; }
+@media (max-width: 960px) { .psl-grid-aluan { grid-template-columns: 1fr; } }

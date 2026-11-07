@@ -57,4 +57,22 @@ jQuery(function ($) {
 		var v = $(this).data('copy'), $b = $(this), o = $b.html();
 		(navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { $b.text('Disalin ✓'); setTimeout(function () { $b.html(o); }, 1500); }, function () { window.prompt('Salin:', v); });
 	});
+	// ---- full sequence (Susunan & Tetapan): drag rows; hidden inputs travel with the rows, so the form posts the new order
+	var $ord = $('#psl-order');
+	function renumber() { $ord.children('li').each(function (i) { $(this).find('.psl-oi-num').text(i + 1); }); }
+	if ($ord.length) {
+		renumber();
+		$ord.sortable({ handle: '.psl-grip', axis: 'y', placeholder: 'psl-oi-ph', forcePlaceholderSize: true, update: function () { renumber(); $ord.addClass('psl-dirty'); } });
+		$ord.closest('form').on('submit', function () { $ord.removeClass('psl-dirty'); });
+		$(window).on('beforeunload', function () { if ($ord.hasClass('psl-dirty')) { return 'Susunan belum disimpan.'; } });
+	}
+
+	// ---- icon fields: live preview of the Font Awesome icon
+	$(document).on('input', '.psl-ico', function () {
+		var v = $.trim($(this).val()).toLowerCase().replace(/[^a-z0-9\- ]/g, ''), parts = v.split(/\s+/);
+		var style = 'fa-solid', name = '';
+		parts.forEach(function (p) { if (/^fa-(solid|regular|brands)$/.test(p)) { style = p; } else if (p && p !== 'fa' && !name) { name = p.indexOf('fa-') === 0 ? p : 'fa-' + p; } });
+		var $p = $(this).closest('td, p').find('.psl-ico-prev');
+		$p.html(name ? $('<i>').addClass(style + ' ' + name) : '');
+	});
 });

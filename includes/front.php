@@ -20,26 +20,54 @@ function psl_theme_mode() {
 	return (bool) apply_filters( 'psl_theme_mode', 'perepat' === get_template() || current_theme_supports( 'masjid-hero-slides' ) );
 }
 
-/** Own slides (HTML) in display order; staff preview goes first. */
-function psl_own_slides_html() {
-	$pv = psl_preview_id();
-	if ( $pv ) { return [ psl_render( $pv ) ]; }
-	return array_map( 'psl_render', psl_slides() );
+/** Preview target for staff: 'aluan' or 'slaid:ID' (?psl_pratonton=aluan|ID), any status. */
+function psl_preview_key() {
+	if ( isset( $_GET['psl_pratonton'] ) && 'aluan' === $_GET['psl_pratonton'] && current_user_can( PSL_CAP ) ) { return 'aluan'; }
+	$id = psl_preview_id();
+	return $id ? 'slaid:' . $id : '';
 }
 
-/** All slides for the stand-alone slider: own + other plugins', ordered by the "borang" setting. */
+/** Own visible slides keyed 'slaid:ID'. */
+function psl_own_slides_keyed() {
+	$out = [];
+	foreach ( psl_slides() as $id ) { $out[ 'slaid:' . $id ] = psl_render( $id ); }
+	return $out;
+}
+
+/**
+ * Final slide list: keyed slides ('aluan', 'slaid:ID', 'borang:ID') in the saved sequence, staff preview first,
+ * unkeyed slides from other plugins after. Our Aluan slide is added once it has been saved and "Papar" is ticked.
+ */
+function psl_order_map( array $slides ) {
+	$keyed = [];
+	$other = [];
+	foreach ( $slides as $k => $html ) {
+		if ( ! is_string( $html ) ) { continue; }
+		if ( is_string( $k ) && psl_key( $k ) ) { $keyed[ $k ] = $html; } else { $other[] = $html; }
+	}
+	if ( psl_aluan_saved() && psl_settings()['aluan'] ) { $keyed['aluan'] = psl_render_aluan(); }
+	$pv = psl_preview_key();
+	if ( $pv && ! isset( $keyed[ $pv ] ) ) { $keyed[ $pv ] = 'aluan' === $pv ? psl_render_aluan() : psl_render( (int) substr( $pv, 6 ) ); }
+
+	$own   = array_map( fn( $k ) => (int) substr( $k, 6 ), array_filter( array_keys( $keyed ), fn( $k ) => 0 === strpos( $k, 'slaid:' ) ) );
+	$forms = array_map( fn( $k ) => (int) substr( $k, 7 ), array_filter( array_keys( $keyed ), fn( $k ) => 0 === strpos( $k, 'borang:' ) ) );
+	$order = psl_apply_order( array_values( array_intersect( psl_default_keys( $own, $forms ), array_keys( $keyed ) ) ) );
+	if ( $pv ) { $order = array_merge( [ $pv ], array_diff( $order, [ $pv ] ) ); }
+	$out = [];
+	foreach ( $order as $k ) { $out[ $k ] = $keyed[ $k ]; }
+	return array_merge( $out, $other );
+}
+
+/** All slides for the stand-alone slider. Other plugins (Borang Program Masjid) add theirs via `masjid_hero_slides`. */
 function psl_all_slides_html() {
-	$own   = psl_own_slides_html();
-	$other = array_values( array_filter( (array) apply_filters( 'masjid_hero_slides', [] ), 'is_string' ) );
-	return 'sebelum' === psl_settings()['borang'] ? array_merge( $other, $own ) : array_merge( $own, $other );
+	return array_values( psl_order_map( array_merge( psl_own_slides_keyed(), (array) apply_filters( 'masjid_hero_slides', [] ) ) ) );
 }
 
-// ---- theme integration (Perepat theme 1.5.8+). Borang adds its slides at priority 10.
-add_action( 'init', function () {
-	$prio = 'sebelum' === psl_settings()['borang'] ? 20 : 5;
-	add_filter( 'perepat_hero_slides', function ( $slides ) { return array_merge( $slides, psl_own_slides_html() ); }, $prio );
-} );
-add_filter( 'perepat_hero_welcome', function () { return psl_preview_id() ? false : (bool) psl_settings()['aluan']; } );
+// ---- theme integration (Perepat theme 1.5.8+): own slides at 5, Borang at 10, final order at 99.
+add_filter( 'perepat_hero_slides', function ( $slides ) { return array_merge( (array) $slides, psl_own_slides_keyed() ); }, 5 );
+add_filter( 'perepat_hero_slides', function ( $slides ) { return psl_order_map( (array) $slides ); }, 99 );
+// Theme's own welcome slide: replaced by our Aluan once saved; before that the "Papar" setting decides (as in 1.0).
+add_filter( 'perepat_hero_welcome', function () { return psl_preview_key() || psl_aluan_saved() ? false : (bool) psl_settings()['aluan']; } );
 add_filter( 'perepat_hero_interval', function () { return psl_interval(); } );
 function psl_interval() { return max( 3, min( 30, (int) psl_settings()['selang'] ) ) * 1000; }
 
@@ -77,7 +105,7 @@ add_filter( 'style_loader_tag', function ( $tag, $handle ) {
 }, 10, 2 );
 
 // Staff preview must never be cached
-add_action( 'template_redirect', function () { if ( psl_preview_id() ) { nocache_headers(); } } );
+add_action( 'template_redirect', function () { if ( psl_preview_key() ) { nocache_headers(); } } );
 
 // ---- stand-alone slider
 add_shortcode( 'slaid_masjid', 'psl_shortcode' );

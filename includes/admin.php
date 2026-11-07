@@ -2,6 +2,7 @@
 defined( 'ABSPATH' ) || exit;
 
 add_action( 'admin_menu', function () {
+	add_submenu_page( 'edit.php?post_type=' . PSL_CPT, 'Slaid Aluan', 'Slaid Aluan', PSL_CAP, 'psl-aluan', 'psl_page_aluan' );
 	add_submenu_page( 'edit.php?post_type=' . PSL_CPT, 'Susunan & Tetapan Slaid', 'Susunan & Tetapan', PSL_CAP, 'psl-tetapan', 'psl_page_settings' );
 } );
 
@@ -10,7 +11,7 @@ add_action( 'admin_enqueue_scripts', function () {
 	if ( ! $scr || PSL_CPT !== $scr->post_type ) { return; }
 	if ( 'off' !== psl_settings()['fontawesome'] ) { wp_enqueue_style( 'psl-fontawesome', PSL_FA_URL, [], null ); }
 	wp_enqueue_style( 'psl-admin', PSL_URL . 'assets/psl-admin.css', [], PSL_VER );
-	if ( 'post' === $scr->base ) { wp_enqueue_media(); }
+	if ( 'post' === $scr->base || false !== strpos( $scr->id, 'psl-aluan' ) ) { wp_enqueue_media(); }
 	wp_enqueue_script( 'psl-admin', PSL_URL . 'assets/psl-admin.js', [ 'jquery', 'jquery-ui-sortable' ], PSL_VER, true );
 	wp_localize_script( 'psl-admin', 'PSL_ADMIN', [ 'ajax' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'psl_susun' ) ] );
 } );
@@ -160,40 +161,77 @@ add_action( 'wp_ajax_psl_susun', function () {
 	foreach ( $ids as $i => $id ) {
 		if ( get_post_type( $id ) === PSL_CPT ) { wp_update_post( [ 'ID' => $id, 'menu_order' => $i + 1 ] ); }
 	}
+	// keep the full sequence (Susunan & Tetapan) in step: own slides take their saved positions in the new order
+	$s = psl_settings();
+	if ( $s['susunan'] ) {
+		$queue = array_map( fn( $id ) => 'slaid:' . $id, $ids );
+		$moved = array_values( array_intersect( $s['susunan'], $queue ) );
+		$queue = array_values( array_intersect( $queue, $moved ) );
+		foreach ( $s['susunan'] as $i => $k ) { if ( in_array( $k, $moved, true ) ) { $s['susunan'][ $i ] = array_shift( $queue ); } }
+		update_option( 'psl_settings', $s, false );
+	}
 	wp_send_json_success( count( $ids ) );
 } );
 
 /* ================================================================= settings + full order */
 
+/** Everything that can appear in the hero, for the sequence editor. */
+function psl_all_items() {
+	$s     = psl_settings();
+	$items = [];
+	$saved = psl_aluan_saved();
+	$astate = ! $s['aluan'] ? 'Disembunyikan' : ( $saved ? 'Dipaparkan' : ( psl_theme_mode() ? 'Slaid aluan tema dipaparkan (sentiasa pertama) — klik Sunting untuk menyesuaikan dan menyusunnya' : 'Belum disediakan — klik Sunting' ) );
+	$items['aluan'] = [ 'tag' => 'Aluan', 'title' => wp_strip_all_tags( str_replace( "\n", ' ', psl_aluan()['tajuk'] ) ), 'on' => $s['aluan'] && ( $saved || psl_theme_mode() ), 'state' => $astate, 'edit' => admin_url( 'edit.php?post_type=' . PSL_CPT . '&page=psl-aluan' ), 'pv' => add_query_arg( 'psl_pratonton', 'aluan', home_url( '/' ) ), 'img' => '' ];
+	$own = psl_slides( false );
+	foreach ( $own as $id ) {
+		$st = psl_state( $id );
+		$m  = psl_meta( $id );
+		$items[ 'slaid:' . $id ] = [ 'tag' => 'Slaid', 'title' => get_the_title( $id ) ?: '(tanpa tajuk)', 'on' => 'dipapar' === $st, 'state' => psl_state_label( $st ), 'edit' => get_edit_post_link( $id, 'raw' ), 'pv' => add_query_arg( 'psl_pratonton', $id, home_url( '/' ) ), 'img' => psl_img_ok( $m['gambar'] ) ? wp_get_attachment_image_url( (int) $m['gambar'], 'thumbnail' ) : '' ];
+	}
+	$forms = [];
+	if ( function_exists( 'pb_settings' ) && defined( 'PB_CPT' ) ) {
+		$shown = function_exists( 'pb_hero_forms' ) ? pb_hero_forms() : [];
+		foreach ( get_posts( [ 'post_type' => PB_CPT, 'post_status' => 'publish', 'numberposts' => 30, 'fields' => 'ids' ] ) as $fid ) {
+			if ( empty( pb_settings( $fid )['slaid'] ) ) { continue; }
+			$forms[] = $fid;
+			$on = in_array( $fid, $shown, true );
+			$items[ 'borang:' . $fid ] = [ 'tag' => 'Borang', 'title' => get_the_title( $fid ), 'on' => $on, 'state' => $on ? 'Dipaparkan' : 'Tidak dipaparkan (pendaftaran ditutup / penuh / tiada halaman)', 'edit' => get_edit_post_link( $fid, 'raw' ), 'pv' => '', 'img' => '' ];
+		}
+	}
+	$order = psl_apply_order( array_values( array_intersect( psl_default_keys( $own, $forms ), array_keys( $items ) ) ) );
+	$out   = [];
+	foreach ( $order as $k ) { $out[ $k ] = $items[ $k ]; }
+	return $out;
+}
+
 function psl_page_settings() {
 	if ( ! current_user_can( PSL_CAP ) ) { wp_die( 'Tiada kebenaran.' ); }
 	if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && check_admin_referer( 'psl_tetapan' ) ) {
-		$in  = isset( $_POST['psl'] ) && is_array( $_POST['psl'] ) ? wp_unslash( $_POST['psl'] ) : [];
-		$old = psl_settings();
-		$new = [
+		$in    = isset( $_POST['psl'] ) && is_array( $_POST['psl'] ) ? wp_unslash( $_POST['psl'] ) : [];
+		$order = array_values( array_unique( array_filter( array_map( 'psl_key', array_filter( (array) ( $_POST['psl_susunan'] ?? [] ), 'is_scalar' ) ) ) ) );
+		$old   = psl_settings();
+		$new   = [
 			'aluan'       => empty( $in['aluan'] ) ? 0 : 1,
-			'borang'      => ( $in['borang'] ?? '' ) === 'sebelum' ? 'sebelum' : 'selepas',
+			'borang'      => $old['borang'],
 			'selang'      => max( 3, min( 30, (int) ( $in['selang'] ?? 7 ) ) ),
-			'warna1'      => sanitize_hex_color( (string) ( $in['warna1'] ?? '' ) ) ?: '#1d3314',
-			'warna2'      => sanitize_hex_color( (string) ( $in['warna2'] ?? '' ) ) ?: '#527c3a',
-			'aksen'       => sanitize_hex_color( (string) ( $in['aksen'] ?? '' ) ) ?: '#8dc642',
+			'warna1'      => sanitize_hex_color( (string) ( $in['warna1'] ?? '' ) ) ?: $old['warna1'],
+			'warna2'      => sanitize_hex_color( (string) ( $in['warna2'] ?? '' ) ) ?: $old['warna2'],
+			'aksen'       => sanitize_hex_color( (string) ( $in['aksen'] ?? '' ) ) ?: $old['aksen'],
 			'fontawesome' => in_array( $in['fontawesome'] ?? '', [ 'auto', 'cdn', 'off' ], true ) ? $in['fontawesome'] : 'auto',
 			'padam_data'  => $old['padam_data'],
+			'susunan'     => $order,
 		];
 		if ( current_user_can( 'manage_options' ) ) { $new['padam_data'] = empty( $in['padam_data'] ) ? 0 : 1; }
 		update_option( 'psl_settings', $new, false );
-		echo '<div class="notice notice-success is-dismissible"><p>Tetapan disimpan.</p></div>';
+		$n = 0;
+		foreach ( $order as $k ) {
+			if ( 0 === strpos( $k, 'slaid:' ) && get_post_type( (int) substr( $k, 6 ) ) === PSL_CPT ) { wp_update_post( [ 'ID' => (int) substr( $k, 6 ), 'menu_order' => ++$n ] ); }
+		}
+		echo '<div class="notice notice-success is-dismissible"><p>Susunan dan tetapan disimpan.</p></div>';
 	}
 	$s     = psl_settings();
 	$theme = psl_theme_mode();
-
-	// final order as visitors see it
-	$mine  = array_map( fn( $id ) => [ 'Slaid', get_the_title( $id ) ?: '(tanpa tajuk)', get_edit_post_link( $id ) ], psl_slides() );
-	$forms = [];
-	if ( function_exists( 'pb_hero_forms' ) ) { foreach ( pb_hero_forms() as $fid ) { $forms[] = [ 'Borang', get_the_title( $fid ), get_edit_post_link( $fid ) ]; } }
-	$order = [];
-	if ( $theme && $s['aluan'] ) { $order[] = [ 'Aluan', 'Slaid aluan tema', '' ]; }
-	$order = array_merge( $order, 'sebelum' === $s['borang'] ? array_merge( $forms, $mine ) : array_merge( $mine, $forms ) );
+	$items = psl_all_items();
 
 	echo '<div class="wrap psl-wrap"><h1><i class="fa-solid fa-images"></i> Susunan &amp; Tetapan Slaid</h1>';
 	echo '<div class="psl-howto"><h2><i class="fa-solid fa-circle-info"></i> Cara memaparkan slaid</h2>';
@@ -202,33 +240,39 @@ function psl_page_settings() {
 	} else {
 		echo '<p>Tampal shortcode ini di bahagian atas halaman utama (blok <em>Shortcode</em> dalam editor blok, atau terus dalam editor klasik):</p><p><code class="psl-code">[slaid_masjid]</code> <button type="button" class="button psl-copy" data-copy="[slaid_masjid]"><i class="fa-regular fa-copy"></i> Salin</button></p><p class="description">Untuk tema blok, letak dalam templat <em>Halaman Utama</em> (Penampilan → Editor) supaya slaid berada di atas kandungan. Shortcode boleh juga digunakan di halaman lain.</p>';
 	}
-	echo '</div><div class="psl-set-grid"><div>';
-	echo '<h2>Susunan semasa</h2>';
-	if ( ! $order ) { echo '<p>Tiada slaid dipaparkan buat masa ini.</p>'; }
-	echo '<ol class="psl-order">';
-	foreach ( $order as $o ) {
-		echo '<li><span class="psl-tag psl-tag-' . esc_attr( strtolower( $o[0] ) ) . '">' . esc_html( $o[0] ) . '</span> ' . ( $o[2] ? '<a href="' . esc_url( $o[2] ) . '">' . esc_html( $o[1] ) . '</a>' : esc_html( $o[1] ) ) . '</li>';
+	echo '</div><form method="post">' . wp_nonce_field( 'psl_tetapan', '_wpnonce', true, false ) . '<div class="psl-set-grid"><div>';
+	echo '<h2>Susunan slaid</h2><p class="description psl-mb">Seret <i class="fa-solid fa-grip-vertical"></i> untuk menyusun <strong>semua</strong> slaid — aluan, slaid anda dan slaid pendaftaran borang. Slaid yang tidak dipaparkan (draf, dijadualkan, borang ditutup) kekal dalam susunan dan akan muncul di kedudukan ini apabila dipaparkan. Klik <strong>Simpan</strong>.</p>';
+	echo '<ol class="psl-order psl-sortable" id="psl-order">';
+	foreach ( $items as $k => $it ) {
+		$tag = strtolower( $it['tag'] );
+		echo '<li class="psl-oi' . ( $it['on'] ? '' : ' psl-off' ) . '"><input type="hidden" name="psl_susunan[]" value="' . esc_attr( $k ) . '">'
+			. '<span class="psl-grip" title="Seret untuk susun"><i class="fa-solid fa-grip-vertical"></i></span>'
+			. '<span class="psl-oi-num"></span>'
+			. ( $it['img'] ? '<img class="psl-oi-img" src="' . esc_url( $it['img'] ) . '" alt="">' : '<span class="psl-oi-img psl-oi-ico"><i class="fa-solid ' . ( 'aluan' === $tag ? 'fa-mosque' : ( 'borang' === $tag ? 'fa-clipboard-list' : 'fa-image' ) ) . '"></i></span>' )
+			. '<span class="psl-oi-main"><span class="psl-tag psl-tag-' . esc_attr( $tag ) . '">' . esc_html( $it['tag'] ) . '</span> <strong>' . esc_html( $it['title'] ) . '</strong><br><small class="' . ( $it['on'] ? 'psl-on' : 'psl-offtxt' ) . '">' . esc_html( $it['state'] ) . '</small></span>'
+			. '<span class="psl-oi-act">';
+		if ( 'aluan' === $k ) { echo '<label class="psl-sw"><input type="checkbox" name="psl[aluan]" value="1"' . checked( $s['aluan'], 1, false ) . '> Papar</label> '; }
+		echo '<a class="button button-small" href="' . esc_url( $it['edit'] ) . '"><i class="fa-solid fa-pen"></i> Sunting</a>';
+		if ( $it['pv'] ) { echo ' <a class="button button-small" target="_blank" href="' . esc_url( $it['pv'] ) . '"><i class="fa-solid fa-eye"></i> Pratonton</a>'; }
+		echo '</span></li>';
 	}
-	echo '</ol><p class="description">Hanya slaid yang sedang dipaparkan disenaraikan (bukan draf / dijadualkan / tamat). Tukar susunan <em>Slaid</em> dengan menyeret baris di <a href="' . esc_url( admin_url( 'edit.php?post_type=' . PSL_CPT ) ) . '">Semua Slaid</a>. Slaid <em>Borang</em> datang daripada plugin Borang Program Masjid (borang yang ditanda "Papar sebagai slaid").</p>';
-	echo '<p><a class="button" target="_blank" href="' . esc_url( home_url( '/' ) ) . '"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka laman utama</a></p></div>';
+	echo '</ol><p class="description">Slaid <span class="psl-tag psl-tag-borang">Borang</span> datang daripada plugin <em>Borang Program Masjid</em> (borang yang ditanda "Papar sebagai slaid") — teks slaid dan papar / sembunyi ditetapkan dalam borang itu.</p>';
+	echo '<p><button class="button button-primary button-hero"><i class="fa-solid fa-floppy-disk"></i> Simpan susunan &amp; tetapan</button> <a class="button button-hero" target="_blank" href="' . esc_url( home_url( '/' ) ) . '"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka laman utama</a></p></div>';
 
-	echo '<div><h2>Tetapan</h2><form method="post">' . wp_nonce_field( 'psl_tetapan', '_wpnonce', true, false ) . '<table class="form-table" role="presentation">';
-	if ( $theme ) {
-		echo '<tr><th>Slaid aluan tema</th><td><label><input type="checkbox" name="psl[aluan]" value="1"' . checked( $s['aluan'], 1, false ) . '> Papar slaid aluan tema sebagai slaid pertama</label></td></tr>';
-	} else {
-		echo '<input type="hidden" name="psl[aluan]" value="' . (int) $s['aluan'] . '">'
-			. '<tr><th>Warna latar slaid</th><td><label>Gelap <input type="color" name="psl[warna1]" value="' . esc_attr( $s['warna1'] ) . '"></label> &nbsp; <label>Terang <input type="color" name="psl[warna2]" value="' . esc_attr( $s['warna2'] ) . '"></label><p class="description">Kecerunan latar di belakang slaid.</p></td></tr>'
+	echo '<div><h2>Tetapan</h2><table class="form-table" role="presentation">'
+		. '<tr><th>Masa setiap slaid</th><td><input type="number" min="3" max="30" class="small-text" name="psl[selang]" value="' . (int) $s['selang'] . '"> saat</td></tr>'
+		. '<tr><th>Slaid aluan</th><td><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=' . PSL_CPT . '&page=psl-aluan' ) ) . '"><i class="fa-solid fa-pen"></i> Sunting slaid aluan</a><p class="description">Slaid "Selamat Datang": tajuk, lencana, butang dan gambar.</p></td></tr>';
+	if ( ! $theme ) {
+		echo '<tr><th>Warna latar slaid</th><td><label>Gelap <input type="color" name="psl[warna1]" value="' . esc_attr( $s['warna1'] ) . '"></label> &nbsp; <label>Terang <input type="color" name="psl[warna2]" value="' . esc_attr( $s['warna2'] ) . '"></label><p class="description">Kecerunan latar di belakang slaid.</p></td></tr>'
 			. '<tr><th>Warna aksen</th><td><input type="color" name="psl[aksen]" value="' . esc_attr( $s['aksen'] ) . '"><p class="description">Butang utama dan ikon.</p></td></tr>';
 	}
-	echo '<tr><th>Slaid daripada plugin lain</th><td><select name="psl[borang]"><option value="selepas"' . selected( $s['borang'], 'selepas', false ) . '>Selepas slaid saya</option><option value="sebelum"' . selected( $s['borang'], 'sebelum', false ) . '>Sebelum slaid saya</option></select><p class="description">Cth. slaid pendaftaran program daripada Borang Program Masjid.</p></td></tr>'
-		. '<tr><th>Masa setiap slaid</th><td><input type="number" min="3" max="30" class="small-text" name="psl[selang]" value="' . (int) $s['selang'] . '"> saat</td></tr>'
-		. '<tr><th>Ikon Font Awesome</th><td><select name="psl[fontawesome]">';
+	echo '<tr><th>Ikon Font Awesome</th><td><select name="psl[fontawesome]">';
 	foreach ( [ 'auto' => 'Automatik (muat jika tema belum ada)', 'cdn' => 'Sentiasa muat dari jsDelivr', 'off' => 'Jangan muat' ] as $k => $l ) { echo '<option value="' . esc_attr( $k ) . '"' . selected( $s['fontawesome'], $k, false ) . '>' . esc_html( $l ) . '</option>'; }
 	echo '</select></td></tr>';
 	if ( current_user_can( 'manage_options' ) ) {
 		echo '<tr><th>Nyahpasang</th><td><label><input type="checkbox" name="psl[padam_data]" value="1"' . checked( $s['padam_data'], 1, false ) . '> Padam semua slaid dan tetapan apabila plugin <strong>dipadam</strong></label><p class="description">Gambar dalam Media Library tidak dipadam.</p></td></tr>';
 	}
-	echo '</table><p><button class="button button-primary">Simpan tetapan</button></p></form></div></div></div>';
+	echo '</table></div></div></form></div>';
 }
 
 add_action( 'admin_notices', function () {
@@ -240,3 +284,48 @@ add_filter( 'plugin_action_links_' . plugin_basename( PSL_FILE ), function ( $l 
 	array_unshift( $l, '<a href="' . esc_url( admin_url( 'edit.php?post_type=' . PSL_CPT . '&page=psl-tetapan' ) ) . '">Tetapan</a>' );
 	return $l;
 } );
+
+/* ================================================================= Slaid Aluan editor */
+
+function psl_page_aluan() {
+	if ( ! current_user_can( PSL_CAP ) ) { wp_die( 'Tiada kebenaran.' ); }
+	if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && check_admin_referer( 'psl_aluan' ) ) {
+		if ( ! empty( $_POST['psl_asal'] ) ) {
+			delete_option( 'psl_aluan' );
+			echo '<div class="notice notice-success is-dismissible"><p>Slaid aluan dikembalikan kepada asal dan tidak lagi dipaparkan sehingga disimpan semula.</p></div>';
+		} else {
+			$in = isset( $_POST['psl'] ) && is_array( $_POST['psl'] ) ? wp_unslash( $_POST['psl'] ) : [];
+			update_option( 'psl_aluan', psl_sanitize_aluan( $in ), false );
+			echo '<div class="notice notice-success is-dismissible"><p>Slaid aluan disimpan. <a target="_blank" href="' . esc_url( add_query_arg( 'psl_pratonton', 'aluan', home_url( '/' ) ) ) . '">Pratonton</a></p></div>';
+		}
+	}
+	$a   = psl_aluan();
+	$f   = fn( $k ) => esc_attr( (string) $a[ $k ] );
+	$sty = psl_button_styles();
+	echo '<div class="wrap psl-wrap"><h1><i class="fa-solid fa-mosque"></i> Slaid Aluan</h1><p class="description psl-mb">Slaid "Selamat Datang" di laman utama. Slaid ini mula dipaparkan selepas anda klik <strong>Simpan</strong> (dan "Papar" ditanda di Susunan &amp; Tetapan). Kosongkan medan untuk tidak memaparkannya. Kedudukan slaid ini diatur di <a href="' . esc_url( admin_url( 'edit.php?post_type=' . PSL_CPT . '&page=psl-tetapan' ) ) . '">Susunan &amp; Tetapan</a>.</p>';
+	echo '<form method="post" class="psl-aluan-form">' . wp_nonce_field( 'psl_aluan', '_wpnonce', true, false ) . '<div class="psl-grid psl-grid-aluan"><div>';
+	echo '<p><label class="psl-label" for="psl-jawi">Tulisan Jawi (atas tajuk)</label><input id="psl-jawi" class="widefat" dir="rtl" name="psl[jawi]" value="' . $f( 'jawi' ) . '"></p>';
+	foreach ( [ 1, 2 ] as $n ) {
+		echo '<div class="psl-btn-row"><p><label class="psl-label">Lencana ' . $n . '</label><input class="widefat" name="psl[l' . $n . '_teks]" value="' . $f( "l{$n}_teks" ) . '" placeholder="cth. Laman Web Rasmi"></p>'
+			. '<p><label class="psl-label">Ikon <span class="psl-ico-prev"><i class="' . esc_attr( psl_icon_class( $a[ "l{$n}_ikon" ] ) ) . '"></i></span></label><input class="widefat psl-ico" name="psl[l' . $n . '_ikon]" value="' . esc_attr( str_replace( 'fa-solid ', '', $a[ "l{$n}_ikon" ] ) ) . '" placeholder="cth. fa-star-and-crescent"></p></div>';
+	}
+	echo '<p><label class="psl-label" for="psl-tajuk">Tajuk besar</label><textarea id="psl-tajuk" class="widefat" rows="2" name="psl[tajuk]">' . esc_textarea( $a['tajuk'] ) . '</textarea><span class="description">Tekan Enter untuk baris baharu.</span></p>';
+	echo '<p><label class="psl-label" for="psl-teks">Teks ringkas</label><textarea id="psl-teks" class="widefat" rows="3" name="psl[teks]">' . esc_textarea( $a['teks'] ) . '</textarea></p>';
+	echo '<h2>Butang (hingga 4)</h2><p class="description">Pautan boleh ditulis sebagai <code>/sumbangan/</code> (halaman dalam laman ini) atau alamat penuh. Ikon dari <a href="https://fontawesome.com/search?ic=free" target="_blank" rel="noopener">Font Awesome</a>, cth. <code>fa-clock</code>. Kosongkan teks untuk membuang butang.</p>';
+	echo '<table class="widefat striped psl-btn-table"><thead><tr><th class="c-t">Teks</th><th class="c-u">Pautan</th><th class="c-i">Ikon</th><th class="c-g">Gaya</th></tr></thead><tbody>';
+	for ( $i = 0; $i < 4; $i++ ) {
+		$b = $a['butang'][ $i ] ?? [ 'teks' => '', 'url' => '', 'ikon' => '', 'gaya' => 'garis' ];
+		echo '<tr><td><input class="widefat" name="psl[butang][' . $i . '][teks]" value="' . esc_attr( $b['teks'] ) . '"></td>'
+			. '<td><input class="widefat" name="psl[butang][' . $i . '][url]" value="' . esc_attr( $b['url'] ) . '" placeholder="/halaman/"></td>'
+			. '<td><span class="psl-ico-prev"><i class="' . esc_attr( psl_icon_class( $b['ikon'] ) ) . '"></i></span><input class="psl-ico" name="psl[butang][' . $i . '][ikon]" value="' . esc_attr( str_replace( 'fa-solid ', '', $b['ikon'] ) ) . '"></td><td><select class="widefat" name="psl[butang][' . $i . '][gaya]">';
+		foreach ( $sty as $k => $v ) { echo '<option value="' . esc_attr( $k ) . '"' . selected( $b['gaya'], $k, false ) . '>' . esc_html( $v[0] ) . '</option>'; }
+		echo '</select></td></tr>';
+	}
+	echo '</tbody></table></div><div>';
+	psl_media_field( 'gambar', $a['gambar'], 'Gambar di sebelah kanan (pilihan)', 'Gambar menegak paling sesuai (cth. 432×800), contohnya foto bangunan masjid. Tanpa gambar, slaid hanya memaparkan teks.' );
+	echo '<p><label><input type="checkbox" name="psl[logo]" value="1"' . checked( $a['logo'], 1, false ) . '> Papar logo laman di atas gambar</label><br><span class="description">Logo dari <em>Penampilan → Sesuaikan → Identiti Laman</em> (logo atau ikon laman).</span></p>';
+	echo '<p><label class="psl-label" for="psl-kap">Kapsyen di bawah gambar</label><input id="psl-kap" class="widefat" name="psl[kapsyen]" value="' . $f( 'kapsyen' ) . '"></p>';
+	echo '<p class="psl-actions"><button class="button button-primary button-hero"><i class="fa-solid fa-floppy-disk"></i> Simpan</button> <a class="button button-hero" target="_blank" href="' . esc_url( add_query_arg( 'psl_pratonton', 'aluan', home_url( '/' ) ) ) . '"><i class="fa-solid fa-eye"></i> Pratonton</a></p>';
+	echo '<p><button class="button-link psl-reset" name="psl_asal" value="1" onclick="return confirm(\'Kembalikan slaid aluan kepada kandungan asal?\')"><i class="fa-solid fa-rotate-left"></i> Kembalikan kepada asal</button></p>';
+	echo '</div></div></form></div>';
+}

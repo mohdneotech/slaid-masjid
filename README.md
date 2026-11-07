@@ -18,16 +18,24 @@ Plugin WordPress untuk **slaid hero di laman utama masjid / surau**. AJK muat na
 - **Tambah Slaid**: pilih jenis paparan, gambar dari Media Library, lencana kecil, tajuk, teks ringkas, sehingga dua butang (pautan dalam laman boleh ditulis ringkas, cth. `/sumbangan/`)
 - **Jadual paparan**: tetapkan *mula* dan *berhenti* dipaparkan — slaid program hilang sendiri selepas tarikh program; *Draf* untuk sembunyi tanpa memadam
 - **Pratonton** slaid di laman utama sebenar (hanya untuk AJK yang log masuk), walaupun slaid masih draf atau dijadualkan
-- **Susun dengan seret** di senarai slaid; halaman *Susunan & Tetapan* menunjukkan susunan sebenar yang dilihat pengunjung
+- **Slaid Aluan** (baharu 1.1): slaid "Selamat Datang" yang boleh disunting — tulisan Jawi, dua lencana dengan ikon, tajuk besar, teks, sehingga 4 butang (teks, pautan, ikon Font Awesome, gaya), foto di sebelah kanan dengan logo laman dan kapsyen lokasi. Mula dipaparkan selepas disimpan kali pertama; *Kembalikan kepada asal* bila-bila masa
+- **Susunan penuh dengan seret** (baharu 1.1): satu senarai untuk **semua** slaid — aluan, slaid anda dan slaid pendaftaran borang. Slaid yang belum / tidak dipaparkan (draf, dijadualkan, borang ditutup) kekal di kedudukannya dan muncul semula di situ
+- Pautan butang hanya `http(s)`, `tel:`, `mailto:` dan laluan dalam laman — pautan `javascript:` / `data:` ditolak
 - Slider ringan tanpa jQuery: fade, autoplay (berhenti apabila tetikus di atas / fokus papan kekunci), anak panah, titik, **leret di telefon**, butang jeda, kekunci ← →, menghormati *prefers-reduced-motion*, slaid tidak aktif disembunyikan daripada pembaca skrin
 - Warna latar & aksen boleh ditetapkan; masa setiap slaid 3–30 saat
 - **Slaid pendaftaran automatik** daripada [Borang Program Masjid](https://github.com/mohdneotech/borang-masjid) — kad tarikh, tempat berbaki dan butang Daftar; hilang sendiri apabila pendaftaran ditutup atau penuh
 
 ![Slaid pendaftaran program daripada Borang Program Masjid](docs/slaid-borang.png)
 
-| Editor slaid | Senarai & susunan | Tetapan | Telefon |
-|---|---|---|---|
-| ![](docs/editor.png) | ![](docs/senarai-slaid.png) | ![](docs/tetapan.png) | ![](docs/slaid-telefon.png) |
+![Slaid Aluan](docs/slaid-aluan.png)
+
+| Susunan & Tetapan — seret untuk menyusun semua slaid | Slaid Aluan — sunting slaid "Selamat Datang" |
+|---|---|
+| ![](docs/susunan.png) | ![](docs/slaid-aluan-editor.png) |
+
+| Editor slaid | Senarai slaid | Telefon |
+|---|---|---|
+| ![](docs/editor.png) | ![](docs/senarai-slaid.png) | ![](docs/slaid-telefon.png) |
 
 ## Pemasangan
 
@@ -37,7 +45,8 @@ Plugin WordPress untuk **slaid hero di laman utama masjid / surau**. AJK muat na
 4. Letak shortcode **`[slaid_masjid]`** di bahagian atas halaman utama:
    - *Tema blok* (cth. Twenty Twenty-Five): Penampilan → Editor → templat *Halaman Utama* → tambah blok **Shortcode**
    - *Tema klasik*: tampal dalam kandungan halaman utama
-5. **Slaid Utama → Susunan & Tetapan** — warna, masa setiap slaid, kedudukan slaid pendaftaran.
+5. **Slaid Utama → Slaid Aluan** (pilihan) — sediakan slaid "Selamat Datang" dan klik **Simpan**.
+6. **Slaid Utama → Susunan & Tetapan** — seret untuk menyusun semua slaid, warna, masa setiap slaid.
 
 Kemas kini seterusnya muncul di **Dashboard → Updates** seperti plugin biasa.
 

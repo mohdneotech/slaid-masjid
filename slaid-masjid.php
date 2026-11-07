@@ -3,7 +3,7 @@
  * Plugin Name:       Slaid Utama Masjid
  * Plugin URI:        https://github.com/mohdneotech/slaid-masjid
  * Description:       Slaid hero untuk laman utama masjid / surau — AJK muat naik poster, foto atau banner, tambah tajuk & butang, jadualkan tarikh paparan dan susun dengan seret. Paparkan dengan shortcode [slaid_masjid] pada mana-mana tema. Slaid pendaftaran daripada Borang Program Masjid ditambah secara automatik.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            Mohd Nordin Hussain
@@ -26,7 +26,7 @@ if ( defined( 'PSL_VER' ) ) {
 	return;
 }
 
-define( 'PSL_VER', '1.0.0' );
+define( 'PSL_VER', '1.1.0' );
 define( 'PSL_FILE', __FILE__ );
 define( 'PSL_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PSL_URL', plugin_dir_url( __FILE__ ) );
@@ -35,6 +35,7 @@ define( 'PSL_CPT', 'mp_slaid' );
 define( 'PSL_REPO', 'mohdneotech/slaid-masjid' );
 
 require_once PSL_DIR . 'includes/core.php';
+require_once PSL_DIR . 'includes/aluan.php';
 require_once PSL_DIR . 'includes/front.php';
 require_once PSL_DIR . 'includes/class-github-updater.php';
 if ( is_admin() ) { require_once PSL_DIR . 'includes/admin.php'; }

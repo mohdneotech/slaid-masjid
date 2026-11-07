@@ -13,4 +13,5 @@ foreach ( get_posts( [ 'post_type' => 'mp_slaid', 'post_status' => 'any', 'numbe
 	wp_delete_post( $id, true );
 }
 delete_option( 'psl_settings' );
+delete_option( 'psl_aluan' );
 foreach ( wp_roles()->role_objects as $role ) { $role->remove_cap( 'psl_urus' ); }
