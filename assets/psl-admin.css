@@ -1,0 +1,57 @@
+/* Slaid Utama Masjid — wp-admin */
+.psl-title-help { margin: 6px 2px 14px; color: #646970; }
+.psl-label { display: block; font-weight: 600; margin-bottom: 5px; }
+.psl-layouts { margin-bottom: 18px; }
+.psl-layout-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.psl-layout input { position: absolute; opacity: 0; }
+.psl-layout-card { display: flex; flex-direction: column; gap: 5px; height: 100%; box-sizing: border-box; padding: 12px; border: 2px solid #dcdcde; border-radius: 12px; cursor: pointer; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.psl-layout-card small { color: #646970; line-height: 1.4; }
+.psl-layout input:checked + .psl-layout-card { border-color: #527c3a; box-shadow: 0 0 0 3px rgba(82, 124, 58, .18); background: #f4f8f0; }
+.psl-layout input:focus-visible + .psl-layout-card { outline: 2px solid #2271b1; outline-offset: 2px; }
+/* tiny layout mock-ups */
+.psl-mock { position: relative; display: block; height: 62px; border-radius: 8px; background: linear-gradient(135deg, #1d3314, #527c3a); overflow: hidden; margin-bottom: 4px; }
+.psl-mock i, .psl-mock b, .psl-mock u { position: absolute; display: block; background: rgba(255, 255, 255, .85); border-radius: 3px; }
+.psl-mock-sisi i { left: 10px; top: 16px; width: 44%; height: 8px; } .psl-mock-sisi b { left: 10px; top: 30px; width: 30%; height: 6px; opacity: .6; } .psl-mock-sisi u { right: 14px; top: 8px; width: 34px; height: 46px; background: #f3e9c6; }
+.psl-mock-latar { background: linear-gradient(90deg, rgba(29, 51, 20, .95), rgba(29, 51, 20, .3)), repeating-linear-gradient(45deg, #8a9b6e 0 6px, #a4b487 6px 12px); }
+.psl-mock-latar i { left: 10px; top: 18px; width: 46%; height: 8px; } .psl-mock-latar b { left: 10px; top: 32px; width: 32%; height: 6px; opacity: .6; } .psl-mock-latar u { display: none; }
+.psl-mock-banner { background: linear-gradient(135deg, #1d3314, #527c3a); }
+.psl-mock-banner i { left: 8px; top: 9px; right: 8px; bottom: 9px; width: auto; height: auto; background: repeating-linear-gradient(135deg, #f3e9c6 0 10px, #e7d9a6 10px 20px); border-radius: 5px; } .psl-mock-banner b, .psl-mock-banner u { display: none; }
+
+.psl-grid { display: grid; grid-template-columns: minmax(260px, 1fr) 1.4fr; gap: 26px; }
+.psl-media { margin-bottom: 18px; }
+.psl-media-prev { border: 1px dashed #c3c4c7; border-radius: 10px; min-height: 120px; display: flex; align-items: center; justify-content: center; background: #f6f7f7; overflow: hidden; margin-bottom: 8px; }
+.psl-media-prev img { display: block; max-width: 100%; max-height: 280px; height: auto; }
+.psl-media-prev span { color: #8c8f94; }
+.psl-btn-row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 0 12px; }
+.psl-btn-row p { margin-top: 0; }
+#titlediv.psl-title-optional #title { opacity: .7; }
+
+.psl-state { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 12px; font-weight: 600; background: #f0f0f1; color: #50575e; }
+.psl-state-dipapar { background: #e7f6ec; color: #1a6a36; }
+.psl-state-dijadual { background: #e5f0fa; color: #135e96; }
+.psl-state-tamat, .psl-state-tiada_gambar { background: #fcf0f1; color: #b32d2e; }
+
+/* list */
+.post-type-mp_slaid .column-psl_susun { width: 26px; }
+.post-type-mp_slaid .column-psl_img { width: 92px; }
+.psl-grip { cursor: grab; color: #8c8f94; padding: 6px 2px; display: inline-block; }
+.psl-thumb { width: 80px; height: 56px; object-fit: cover; border-radius: 6px; display: block; }
+.psl-thumb-none { display: flex; align-items: center; justify-content: center; background: #f0f0f1; color: #a7aaad; }
+.psl-row-ph { height: 70px; background: #f4f8f0; outline: 2px dashed #527c3a; }
+.psl-hint { line-height: 30px; color: #50575e; }
+.psl-hint i { color: #527c3a; margin-right: 4px; }
+
+/* settings */
+.psl-wrap h1 i { color: #527c3a; margin-right: 6px; }
+.psl-set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; max-width: 1200px; }
+.psl-order { background: #fff; border: 1px solid #dcdcde; border-radius: 10px; padding: 12px 12px 12px 38px; margin: 0 0 10px; }
+.psl-order li { padding: 6px 0; border-bottom: 1px solid #f0f0f1; }
+.psl-order li:last-child { border-bottom: 0; }
+.psl-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 20px; margin-right: 6px; background: #f0f0f1; }
+.psl-tag-aluan { background: #fcf3dc; color: #8a5a00; }
+.psl-tag-slaid { background: #e7f6ec; color: #1a6a36; }
+.psl-tag-borang { background: #e5f0fa; color: #135e96; }
+@media (max-width: 960px) { .psl-layout-grid, .psl-grid, .psl-set-grid, .psl-btn-row { grid-template-columns: 1fr; } }
+.psl-howto { background: #fff; border: 1px solid #dcdcde; border-left: 4px solid #527c3a; border-radius: 8px; padding: 4px 18px 10px; margin: 14px 0 22px; max-width: 1200px; }
+.psl-howto h2 { font-size: 15px; } .psl-howto h2 i { color: #527c3a; margin-right: 4px; }
+.psl-code { font-size: 14px; padding: 5px 10px; user-select: all; }
