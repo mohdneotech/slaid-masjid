@@ -83,7 +83,7 @@ function psl_box_schedule( $post ) {
 
 add_action( 'save_post_' . PSL_CPT, function ( $id ) {
 	if ( wp_is_post_revision( $id ) || wp_is_post_autosave( $id ) ) { return; }
-	if ( ! isset( $_POST['psl_nonce'] ) || ! wp_verify_nonce( $_POST['psl_nonce'], 'psl_simpan_' . $id ) || ! current_user_can( PSL_CAP ) ) { return; }
+	if ( ! isset( $_POST['psl_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['psl_nonce'] ) ), 'psl_simpan_' . $id ) || ! current_user_can( PSL_CAP ) ) { return; }
 	$in  = isset( $_POST['psl'] ) && is_array( $_POST['psl'] ) ? wp_unslash( $_POST['psl'] ) : [];
 	$s   = fn( $k, $max = 120 ) => mb_substr( sanitize_text_field( is_scalar( $in[ $k ] ?? '' ) ? (string) ( $in[ $k ] ?? '' ) : '' ), 0, $max );
 	$img = fn( $k ) => ( $a = absint( $in[ $k ] ?? 0 ) ) && wp_attachment_is_image( $a ) ? $a : 0;
